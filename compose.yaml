@@ -1,0 +1,87 @@
+services:
+  # 1) Teacher generation with vLLM (can be run as a one-shot job)
+  teacher_gen:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: distill-llm-sample:latest
+    container_name: distill_teacher_gen
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - hf_cache:/workspace/.cache
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command: >
+      bash -lc "
+        python scripts/10_make_prompts.py &&
+        python scripts/20_vllm_generate_teacher.py &&
+        python scripts/30_clean_dataset.py
+      "
+
+  # 2) QLoRA training (one-shot job)
+  train:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: distill-llm-sample:latest
+    container_name: distill_train
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - hf_cache:/workspace/.cache
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    shm_size: "16gb"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command: >
+      bash -lc "
+        accelerate launch scripts/40_train_qlora_sft.py
+      "
+
+  # 3) Simple eval (optional)
+  eval:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: distill-llm-sample:latest
+    container_name: distill_eval
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - hf_cache:/workspace/.cache
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command: >
+      bash -lc "
+        python scripts/50_eval_generate.py
+      "
+
+volumes:
+  hf_cache:
