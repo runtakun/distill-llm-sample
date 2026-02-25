@@ -1,4 +1,4 @@
-vllm==0.7.3
+vllm==0.14.1
 transformers==4.48.3
 accelerate==1.2.1
 datasets==3.2.0
