@@ -3,6 +3,7 @@ import os
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin
 
 import requests
 from tqdm import tqdm
@@ -30,7 +31,7 @@ def build_messages(item: dict[str, Any]) -> list[dict[str, str]]:
     ]
 
 def post_chat(messages: list[dict[str, str]]) -> str:
-    url = f"{VLLM_BASE_URL}/v1/chat/chat"
+    url = urljoin(VLLM_BASE_URL,  "/v1/chat/completions")
     payload = {
         "model": TEACHER_MODEL,
         "messages": messages,
